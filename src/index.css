@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-forest-950: #091B13;
+  --color-forest-900: #102C20;
+  --color-forest-800: #163C2C;
+  --color-forest-700: #1E4E3A;
+  --color-emerald-600: #177B57;
+  --color-emerald-500: #1E9469;
+  --color-gold-600: #A38343;
+  --color-gold-500: #C6A664;
+  --color-gold-300: #DFC996;
+  --color-ivory-50: #FCFBF8;
+  --color-ivory-100: #F7F5F0;
+  --color-ivory-200: #ECE8DF;
+  --color-charcoal-950: #111412;
+  --color-charcoal-900: #171A18;
+  --color-charcoal-700: #3E4540;
+  --color-charcoal-500: #666E68;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-ivory-100);
+    color: var(--color-charcoal-900);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, .font-editorial {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3D card flip perspective */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+@keyframes cu-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-cu-in {
+  animation: cu-fade-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pin-pop {
+  0% { transform: scale(0.8); }
+  50% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+.animate-pin-pop {
+  animation: pin-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preserve-3d,
+  .animate-cu-in,
+  .animate-pin-pop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
