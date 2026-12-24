@@ -47,10 +47,10 @@ export function LandingPage() {
   const cardsSrc = sanitizeImageUrl(content.cardsImageUrl) || DEFAULT_LANDING_CONTENT.cardsImageUrl;
 
   return (
-    <div className="min-h-screen bg-[#F7F5F0] text-[#171A18]">
+    <div className="min-h-screen bg-[#F7F5F0] text-[#171A18] overflow-x-clip">
       {/* Strict 3-zone Top Bar */}
       <header className="sticky top-0 z-40 bg-[#F7F5F0]/95 backdrop-blur border-b border-[#E3DFD6]">
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 h-20 flex items-center justify-between gap-8">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-8 h-16 sm:h-20 flex items-center justify-between gap-4 sm:gap-8">
           <Link to="/" className="shrink-0">
             <BrandLogo logoUrl={content.logoUrl} brandName={content.brandName} />
           </Link>
@@ -114,17 +114,17 @@ export function LandingPage() {
             <p className="mt-6 text-base text-[#3E4540] leading-[1.7] max-w-[54ch]">
               {content.heroDescription}
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
+            <div className="mt-8 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
               <Link
                 to="/signup"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#102C20] text-[#FCFBF8] text-sm font-medium rounded-lg hover:bg-[#177B57] transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#102C20] text-[#FCFBF8] text-sm font-medium rounded-lg hover:bg-[#177B57] transition-colors whitespace-nowrap"
               >
                 Open an Account
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 to="/login"
-                className="inline-flex items-center px-5 py-3 text-sm font-medium text-[#102C20] border border-[#CEC8BC] rounded-lg hover:bg-[#ECE8DF] transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center px-5 py-3 text-sm font-medium text-[#102C20] border border-[#CEC8BC] rounded-lg hover:bg-[#ECE8DF] transition-colors whitespace-nowrap"
               >
                 Member Login
               </Link>
@@ -144,22 +144,22 @@ export function LandingPage() {
         </div>
 
         {/* Full-width factual strip */}
-        <div className="mt-14 pt-8 border-t border-[#DED9CE] grid grid-cols-2 lg:grid-cols-4 gap-8">
-          <div>
+        <div className="mt-12 sm:mt-14 pt-8 border-t border-[#DED9CE] grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
+          <div className="min-w-0">
             <p className="text-xs text-[#666E68]">Primary Jurisdictions</p>
-            <p className="mt-1 font-editorial text-2xl text-[#102C20]">CH &amp; DE</p>
+            <p className="mt-1 font-editorial text-lg sm:text-2xl text-[#102C20]">CH &amp; DE</p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs text-[#666E68]">Account Currencies</p>
-            <p className="mt-1 font-editorial text-2xl text-[#102C20]">CHF · EUR · USD · GBP</p>
+            <p className="mt-1 font-editorial text-lg sm:text-2xl text-[#102C20] break-words">CHF · EUR · USD · GBP</p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs text-[#666E68]">Supported Countries</p>
-            <p className="mt-1 font-editorial text-2xl tabular-nums text-[#102C20]">23 Markets</p>
+            <p className="mt-1 font-editorial text-lg sm:text-2xl tabular-nums text-[#102C20]">23 Markets</p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs text-[#666E68]">Card Networks</p>
-            <p className="mt-1 font-editorial text-2xl text-[#102C20]">Visa · MC · Amex</p>
+            <p className="mt-1 font-editorial text-lg sm:text-2xl text-[#102C20] break-words">Visa · MC · Amex</p>
           </div>
         </div>
       </section>

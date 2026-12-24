@@ -24,11 +24,18 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
   html {
     font-family: var(--font-sans);
     background-color: var(--color-ivory-100);
     color: var(--color-charcoal-900);
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, .font-editorial {

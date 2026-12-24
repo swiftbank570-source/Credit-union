@@ -13,11 +13,24 @@ export interface UserProfile {
   role: 'user' | 'admin';
   status: 'active' | 'blocked' | 'suspended';
   photoURL?: string;
+  photoPathname?: string;
   pinSet?: boolean;
   onboardingStep?: number;
   onboardingComplete?: boolean;
   transferCount: number;
   dailyTransferLimit?: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface UserDocumentRecord {
+  id: string;
+  userId: string;
+  name: string;
+  pathname: string;
+  contentType: string;
+  size: number;
+  category: 'statement' | 'identity' | 'proof_of_address' | 'other';
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -63,6 +76,10 @@ export interface DepositRecord {
   status: 'pending' | 'verified' | 'approved' | 'rejected';
   txHash?: string;
   receiptUrl?: string;
+  receiptPathname?: string;
+  receiptName?: string;
+  receiptMime?: string;
+  receiptSize?: number;
   note?: string;
   adminNote?: string;
   reviewedBy?: string;
@@ -188,14 +205,19 @@ export interface AdminLogRecord {
 export interface LandingContent {
   brandName: string;
   logoUrl: string;
+  logoPathname?: string;
   faviconUrl: string;
+  faviconPathname?: string;
   heroHeading: string;
   heroDescription: string;
   heroImageUrl: string;
+  heroImagePathname?: string;
   aboutHeading: string;
   aboutBody: string;
   aboutImageUrl: string;
+  aboutImagePathname?: string;
   cardsImageUrl: string;
+  cardsImagePathname?: string;
   services: { title: string; description: string }[];
   faqs: { question: string; answer: string }[];
   privacyPolicy: string;
@@ -220,13 +242,17 @@ export interface DepositSettings {
   bitcoin: {
     address: string;
     qrUrl: string;
+    qrPathname?: string;
   };
   usdt: {
     trc20Address: string;
     trc20QrUrl: string;
+    trc20QrPathname?: string;
     erc20Address: string;
     erc20QrUrl: string;
+    erc20QrPathname?: string;
     bep20Address: string;
     bep20QrUrl: string;
+    bep20QrPathname?: string;
   };
 }

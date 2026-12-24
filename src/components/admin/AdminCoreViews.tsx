@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Search, X } from 'lucide-react';
+import { Check, Download, FileText, Search, X } from 'lucide-react';
 import {
   addDoc,
   collection,
@@ -12,8 +12,10 @@ import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import {
   adminApproveDeposit,
   adminManualBalanceAdjustment,
+  formatFileSize,
   makeReference,
   pushNotification,
+  signPrivateBlobUrl,
   writeAdminLog,
 } from '../../lib/api';
 import { formatCurrency, formatDateTime, sanitizeImageUrl } from '../../lib/constants';
@@ -64,16 +66,16 @@ export function AdminOverviewView({
 
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4">
         {cards.map((c) => (
           <button
             key={c.label}
             type="button"
             onClick={() => onNavigate(c.target)}
-            className="bg-[#FCFBF8] border border-[#E3DFD6] hover:border-[#102C20] rounded-xl p-4 text-left transition-colors"
+            className="bg-[#FCFBF8] border border-[#E3DFD6] hover:border-[#102C20] rounded-xl p-3.5 sm:p-4 text-left transition-colors min-w-0"
           >
-            <p className="text-[11px] text-[#666E68]">{c.label}</p>
-            <p className="mt-2 font-editorial text-3xl tabular-nums text-[#102C20]">{c.value}</p>
+            <p className="text-[11px] text-[#666E68] truncate">{c.label}</p>
+            <p className="mt-1.5 sm:mt-2 font-editorial text-2xl sm:text-3xl tabular-nums text-[#102C20]">{c.value}</p>
           </button>
         ))}
       </div>
@@ -88,7 +90,7 @@ export function AdminOverviewView({
           </div>
           <div className="divide-y divide-[#ECE8DF]">
             {users.slice(0, 5).map((u) => (
-              <div key={u.uid} className="px-5 py-3 flex items-center justify-between text-sm">
+              <div key={u.uid} className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-sm">
                 <div className="min-w-0">
                   <p className="font-medium text-[#171A18] truncate">{u.fullName || u.email}</p>
                   <p className="text-xs text-[#666E68] truncate">{u.country || '—'} · {u.accountNumber}</p>
@@ -306,14 +308,14 @@ export function AdminUsersView({
       </div>
 
       {selected && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-[#FCFBF8] border border-[#D4CFC4] rounded-2xl p-6 max-h-[90vh] overflow-y-auto space-y-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="font-editorial text-2xl text-[#102C20]">{selected.fullName || selected.email}</h3>
-                <p className="text-xs text-[#666E68]">{selected.email} · {selected.accountNumber} · {selected.iban}</p>
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4" onClick={() => setSelected(null)}>
+          <div className="w-full max-w-2xl bg-[#FCFBF8] border border-[#D4CFC4] rounded-2xl p-5 sm:p-6 max-h-[90dvh] overflow-y-auto space-y-5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-editorial text-2xl text-[#102C20] break-words">{selected.fullName || selected.email}</h3>
+                <p className="text-xs text-[#666E68] break-all">{selected.email} · {selected.accountNumber} · {selected.iban}</p>
               </div>
-              <button type="button" onClick={() => setSelected(null)} className="p-1.5 rounded-lg hover:bg-[#ECE8DF]">
+              <button type="button" onClick={() => setSelected(null)} className="p-2 rounded-lg hover:bg-[#ECE8DF] shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -372,7 +374,42 @@ export function AdminUsersView({
 
 export function AdminDepositsView({ deposits, notify }: CoreDataProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<{
+    url: string;
+    name: string;
+    mime: string;
+    size?: number;
+  } | null>(null);
+  const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null);
+
+  const handleOpenReceipt = async (dep: DepositRecord) => {
+    if (dep.receiptPathname) {
+      setLoadingReceiptId(dep.id);
+      try {
+        const { url } = await signPrivateBlobUrl(dep.receiptPathname);
+        setReceiptPreview({
+          url,
+          name: dep.receiptName || `receipt-${dep.id}`,
+          mime: dep.receiptMime || (dep.receiptPathname.endsWith('.pdf') ? 'application/pdf' : 'image/png'),
+          size: dep.receiptSize,
+        });
+      } catch (err) {
+        notify(err instanceof Error ? err.message : 'Unable to authorize receipt preview.', true);
+      } finally {
+        setLoadingReceiptId(null);
+      }
+      return;
+    }
+    const legacySafe = sanitizeImageUrl(dep.receiptUrl);
+    if (legacySafe) {
+      setReceiptPreview({
+        url: legacySafe,
+        name: dep.receiptName || 'Uploaded Receipt',
+        mime: dep.receiptMime || 'image/png',
+        size: dep.receiptSize,
+      });
+    }
+  };
 
   const handleVerify = async (dep: DepositRecord) => {
     setBusyId(dep.id);
@@ -456,7 +493,9 @@ export function AdminDepositsView({ deposits, notify }: CoreDataProps) {
             </thead>
             <tbody className="divide-y divide-[#ECE8DF]">
               {deposits.map((dep) => {
-                const safeReceipt = sanitizeImageUrl(dep.receiptUrl);
+                const hasPrivateReceipt = Boolean(dep.receiptPathname);
+                const legacySafeReceipt = !hasPrivateReceipt ? sanitizeImageUrl(dep.receiptUrl) : '';
+                const hasReceipt = hasPrivateReceipt || Boolean(legacySafeReceipt);
                 return (
                   <tr key={dep.id} className="hover:bg-[#FAF8F4]">
                     <td className="py-3.5 px-5">
@@ -464,15 +503,19 @@ export function AdminDepositsView({ deposits, notify }: CoreDataProps) {
                       <p className="text-xs font-mono text-[#666E68]">{dep.accountNumber}</p>
                     </td>
                     <td className="py-3.5 px-4 text-xs capitalize">{dep.method.replace(/_/g, ' ')}</td>
-                    <td className="py-3.5 px-4 text-xs font-mono max-w-[180px] truncate">
+                    <td className="py-3.5 px-4 text-xs font-mono max-w-[200px] truncate">
                       {dep.txHash || '—'}
-                      {safeReceipt && (
+                      {hasReceipt && (
                         <button
                           type="button"
-                          onClick={() => setReceiptPreview(safeReceipt)}
-                          className="block text-[#177B57] font-sans hover:underline mt-0.5"
+                          disabled={loadingReceiptId === dep.id}
+                          onClick={() => handleOpenReceipt(dep)}
+                          className="inline-flex items-center gap-1 text-[#177B57] font-sans hover:underline mt-0.5 disabled:opacity-50"
                         >
-                          View Receipt
+                          <FileText className="w-3 h-3 shrink-0" />
+                          <span>
+                            {loadingReceiptId === dep.id ? 'Authorizing...' : 'View Private Receipt'}
+                          </span>
                         </button>
                       )}
                     </td>
@@ -528,15 +571,62 @@ export function AdminDepositsView({ deposits, notify }: CoreDataProps) {
       </div>
 
       {receiptPreview && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={() => setReceiptPreview(null)}>
-          <div className="bg-[#FCFBF8] p-4 rounded-xl max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-3">
-              <span className="text-sm font-medium text-[#102C20]">Uploaded Receipt</span>
-              <button type="button" onClick={() => setReceiptPreview(null)}>
-                <X className="w-4 h-4" />
-              </button>
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3 sm:p-4"
+          onClick={() => setReceiptPreview(null)}
+        >
+          <div
+            className="bg-[#FCFBF8] p-4 sm:p-5 rounded-2xl max-w-2xl w-full max-h-[90dvh] flex flex-col gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-sm font-semibold text-[#102C20] block truncate">
+                  {receiptPreview.name}
+                </span>
+                <span className="text-[11px] text-[#666E68]">
+                  Private receipt · Short-lived authorized link
+                  {receiptPreview.size ? ` · ${formatFileSize(receiptPreview.size)}` : ''}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={
+                    receiptPreview.url.includes('/api/blob/file')
+                      ? `${receiptPreview.url}&download=1`
+                      : receiptPreview.url
+                  }
+                  download={receiptPreview.name}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-[#102C20] text-[#FCFBF8] rounded-lg hover:bg-[#177B57]"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setReceiptPreview(null)}
+                  aria-label="Close receipt preview"
+                  className="p-1.5 rounded-lg hover:bg-[#ECE8DF]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-            <img src={receiptPreview} alt="Deposit receipt proof" referrerPolicy="no-referrer" className="w-full max-h-[70vh] object-contain rounded-lg" />
+            {receiptPreview.mime === 'application/pdf' ? (
+              <iframe
+                src={receiptPreview.url}
+                title="Deposit receipt PDF"
+                sandbox="allow-same-origin"
+                className="w-full h-[65vh] rounded-lg border border-[#D4CFC4] bg-white"
+              />
+            ) : (
+              <img
+                src={receiptPreview.url}
+                alt="Deposit receipt proof"
+                referrerPolicy="no-referrer"
+                className="w-full max-h-[70vh] object-contain rounded-lg bg-[#F7F5F0]"
+              />
+            )}
           </div>
         </div>
       )}
@@ -977,16 +1067,16 @@ export function AdminBalanceView({ users, adminEmail, notify }: CoreDataProps) {
             Confirm crediting <strong>{targetUser && formatCurrency(parsedAmount, targetUser.currency)}</strong> to{' '}
             <strong>{targetUser?.email}</strong>?
           </p>
-          <p className="text-xs text-[#3E4540]">Reason: {reason} · Admin: {adminEmail}</p>
-          <div className="flex gap-3">
+          <p className="text-xs text-[#3E4540] break-words">Reason: {reason} · Admin: {adminEmail}</p>
+          <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
             <button
               type="button"
               disabled={busy}
               onClick={handleConfirm}
               className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 bg-[#177B57] text-[#FCFBF8] text-xs font-medium rounded-lg"
             >
-              <Check className="w-4 h-4" />
-              {busy ? 'Processing...' : 'Confirm & Post Ledger Entry'}
+              <Check className="w-4 h-4 shrink-0" />
+              <span>{busy ? 'Processing...' : 'Confirm & Post Ledger Entry'}</span>
             </button>
             <button
               type="button"

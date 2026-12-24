@@ -6,6 +6,7 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  updateDoc,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import type { CurrencyCode } from './constants';
@@ -20,25 +21,132 @@ async function getBearerHeaders(): Promise<HeadersInit> {
   };
 }
 
-export async function uploadImageAsset(
-  file: File,
-  purpose: 'avatar' | 'qr' | 'receipt' | 'landing'
-): Promise<{ url: string; provider: string }> {
-  const headers = await getBearerHeaders();
-  const formData = new FormData();
-  formData.append('file', file);
-  formData.append('purpose', purpose);
+export type BlobPurpose =
+  | 'avatar'
+  | 'receipt'
+  | 'document'
+  | 'logo'
+  | 'favicon'
+  | 'hero'
+  | 'about'
+  | 'cards'
+  | 'qr_btc'
+  | 'qr_trc20'
+  | 'qr_erc20'
+  | 'qr_bep20';
 
-  const response = await fetch('/api/upload', {
-    method: 'POST',
-    headers,
-    body: formData,
-  });
-  const data = (await response.json()) as { url?: string; provider?: string; error?: string };
-  if (!response.ok || !data.url) {
-    throw new Error(data.error || 'Image upload failed.');
+export interface BlobUploadResult {
+  pathname: string;
+  url: string;
+  contentType: string;
+  size: number;
+  originalName: string;
+  provider: 'vercel-blob' | 'private-local';
+  access: 'private';
+}
+
+export async function uploadBlobAsset(params: {
+  file: File;
+  purpose: BlobPurpose;
+  replacePathname?: string;
+  onProgress?: (percent: number) => void;
+}): Promise<BlobUploadResult> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in first.');
+  const token = await user.getIdToken();
+
+  const formData = new FormData();
+  formData.append('file', params.file);
+  formData.append('purpose', params.purpose);
+  if (params.replacePathname) {
+    formData.append('replacePathname', params.replacePathname);
   }
-  return { url: data.url, provider: data.provider || 'local' };
+
+  return await new Promise<BlobUploadResult>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/blob/upload');
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && params.onProgress) {
+        const pct = Math.min(100, Math.round((event.loaded / event.total) * 100));
+        params.onProgress(pct);
+      }
+    };
+
+    xhr.onload = () => {
+      let data: Partial<BlobUploadResult> & { error?: string } = {};
+      try {
+        data = JSON.parse(xhr.responseText) as Partial<BlobUploadResult> & { error?: string };
+      } catch {
+        // ignore parse error
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && data.pathname) {
+        params.onProgress?.(100);
+        resolve({
+          pathname: data.pathname,
+          url: data.url || '',
+          contentType: data.contentType || params.file.type || 'application/octet-stream',
+          size: Number(data.size || params.file.size),
+          originalName: data.originalName || params.file.name,
+          provider: data.provider === 'vercel-blob' ? 'vercel-blob' : 'private-local',
+          access: 'private',
+        });
+      } else {
+        reject(new Error(data.error || 'File upload failed.'));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Network error while uploading file.'));
+    xhr.send(formData);
+  });
+}
+
+export async function deleteBlobAsset(pathname: string): Promise<void> {
+  if (!pathname) return;
+  const headers = await getBearerHeaders();
+  const response = await fetch('/api/blob/delete', {
+    method: 'DELETE',
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ pathname }),
+  });
+  if (!response.ok) {
+    let errMsg = 'Unable to delete file.';
+    try {
+      const data = (await response.json()) as { error?: string };
+      if (data.error) errMsg = data.error;
+    } catch {
+      // ignore
+    }
+    throw new Error(errMsg);
+  }
+}
+
+export async function signPrivateBlobUrl(pathname: string): Promise<{ url: string; expiresAt: number }> {
+  const headers = await getBearerHeaders();
+  const response = await fetch('/api/blob/sign', {
+    method: 'POST',
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ pathname }),
+  });
+  const data = (await response.json()) as { url?: string; expiresAt?: number; error?: string };
+  if (!response.ok || !data.url) {
+    throw new Error(data.error || 'Unable to authorize private file access.');
+  }
+  return { url: data.url, expiresAt: Number(data.expiresAt || 0) };
+}
+
+export function formatFileSize(bytes?: number): string {
+  if (!bytes || !Number.isFinite(bytes)) return '—';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export async function saveTransactionPin(uid: string, pin: string): Promise<void> {
@@ -64,11 +172,10 @@ export async function saveTransactionPin(uid: string, pin: string): Promise<void
       pinSalt: data.salt,
       updatedAt: serverTimestamp(),
     });
-    await setDoc(
-      doc(db, 'users', uid),
-      { pinSet: true, updatedAt: serverTimestamp() },
-      { merge: true }
-    );
+    await updateDoc(doc(db, 'users', uid), {
+      pinSet: true,
+      updatedAt: serverTimestamp(),
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, securityPath);
   }

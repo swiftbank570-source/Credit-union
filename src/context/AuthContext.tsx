@@ -65,7 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           balance: 0,
           role: 'user',
           status: 'active',
-          photoURL: user.photoURL || '',
+          photoURL: (user.photoURL || '').slice(0, 1000),
           pinSet: false,
           onboardingStep: 2,
           onboardingComplete: false,
@@ -96,11 +96,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // surfaced cleanly via handleFirestoreError logs
       }
 
-      try {
-        const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-        setIsAdminDoc(adminSnap.exists());
-      } catch {
-        setIsAdminDoc(false);
+      const isBootstrapped =
+        user.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() &&
+        Boolean(user.emailVerified);
+
+      if (isBootstrapped) {
+        setIsAdminDoc(true);
+      } else {
+        try {
+          const adminSnap = await getDoc(doc(db, 'admins', user.uid));
+          setIsAdminDoc(adminSnap.exists());
+        } catch {
+          setIsAdminDoc(false);
+        }
       }
 
       setAuthReady(true);

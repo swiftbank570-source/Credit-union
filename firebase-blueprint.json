@@ -16,7 +16,8 @@
         "balance": { "type": "number" },
         "role": { "type": "string", "enum": ["user", "admin"] },
         "status": { "type": "string", "enum": ["active", "blocked", "suspended"] },
-        "photoURL": { "type": "string", "maxLength": 500 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "photoPathname": { "type": "string", "maxLength": 260 },
         "pinSet": { "type": "boolean" },
         "onboardingStep": { "type": "number" },
         "onboardingComplete": { "type": "boolean" },
@@ -38,6 +39,22 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "pinHash", "pinSalt", "updatedAt"]
+    },
+    "UserDocument": {
+      "title": "UserDocument",
+      "description": "Metadata for a private bank document stored in Vercel Blob",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "pathname": { "type": "string", "maxLength": 260 },
+        "contentType": { "type": "string", "enum": ["image/png", "image/jpeg", "image/webp", "application/pdf"] },
+        "size": { "type": "number" },
+        "category": { "type": "string", "enum": ["statement", "identity", "proof_of_address", "other"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "pathname", "contentType", "size", "category", "createdAt", "updatedAt"]
     },
     "Transaction": {
       "title": "Transaction",
@@ -76,7 +93,11 @@
         "currency": { "type": "string", "enum": ["CHF", "EUR", "USD", "GBP"] },
         "status": { "type": "string", "enum": ["pending", "verified", "approved", "rejected"] },
         "txHash": { "type": "string", "maxLength": 180 },
-        "receiptUrl": { "type": "string", "maxLength": 500 },
+        "receiptUrl": { "type": "string", "maxLength": 1000 },
+        "receiptPathname": { "type": "string", "maxLength": 260 },
+        "receiptName": { "type": "string", "maxLength": 160 },
+        "receiptMime": { "type": "string", "maxLength": 80 },
+        "receiptSize": { "type": "number" },
         "note": { "type": "string", "maxLength": 300 },
         "adminNote": { "type": "string", "maxLength": 300 },
         "reviewedBy": { "type": "string", "maxLength": 160 },
@@ -255,6 +276,10 @@
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/UserSecurity" },
       "description": "Isolated hashed transaction PIN credentials"
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/UserDocument" },
+      "description": "Metadata for private user bank documents stored in Vercel Blob"
     },
     "/transactions/{txId}": {
       "schema": { "$ref": "#/entities/Transaction" },

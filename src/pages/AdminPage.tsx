@@ -148,7 +148,7 @@ export function AdminPage() {
     <AdminShell active={section} onSelect={setSection} unreadMessages={unreadMessages}>
       {toast && (
         <div
-          className={`mb-5 px-4 py-3 rounded-lg text-sm border ${
+          className={`mb-5 px-4 py-3 rounded-lg text-sm border break-words ${
             toast.isError
               ? 'bg-[#FDF2F2] border-[#E5B8B8] text-[#8B1E1E]'
               : 'bg-[#EFF7F3] border-[#BBDAC9] text-[#145338]'

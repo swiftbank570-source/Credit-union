@@ -73,49 +73,49 @@ export function VirtualCardVisual({ card, showFullDetails = false }: VirtualCard
         >
           {/* Front Face */}
           <div
-            className={`absolute inset-0 backface-hidden rounded-2xl p-6 flex flex-col justify-between shadow-lg ${theme.front}`}
+            className={`absolute inset-0 backface-hidden rounded-2xl p-4 sm:p-6 flex flex-col justify-between shadow-lg overflow-hidden ${theme.front}`}
           >
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[11px] font-semibold tracking-[0.2em] uppercase opacity-90">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-[11px] font-semibold tracking-[0.2em] uppercase opacity-90 truncate">
                   CREDIT UNION
                 </p>
-                <p className={`text-[11px] mt-0.5 ${theme.muted}`}>
+                <p className={`text-[10px] sm:text-[11px] mt-0.5 truncate ${theme.muted}`}>
                   {card.cardLevel} · {card.currency}
                 </p>
               </div>
-              <span className="text-xs font-semibold tracking-wide">
+              <span className="text-[11px] sm:text-xs font-semibold tracking-wide shrink-0">
                 {card.cardType}
               </span>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div
-                className={`w-10 h-7 rounded-md bg-gradient-to-br ${theme.chip} opacity-95`}
+                className={`w-8 h-6 sm:w-10 sm:h-7 rounded-md bg-gradient-to-br ${theme.chip} opacity-95`}
               />
-              <span className={`text-[11px] font-mono ${theme.muted}`}>
+              <span className={`text-[10px] sm:text-[11px] font-mono ${theme.muted}`}>
                 {card.status === 'active' ? 'Active' : card.status === 'suspended' ? 'Suspended' : 'Cancelled'}
               </span>
             </div>
 
-            <div className="space-y-3">
-              <p className="font-mono text-lg tracking-[0.14em] tabular-nums whitespace-nowrap">
+            <div className="space-y-2 sm:space-y-3 min-w-0">
+              <p className="font-mono text-[clamp(0.875rem,4vw,1.125rem)] tracking-[0.08em] sm:tracking-[0.14em] tabular-nums truncate">
                 {displayNumber}
               </p>
-              <div className="flex items-end justify-between gap-4">
+              <div className="flex items-end justify-between gap-3">
                 <div className="min-w-0">
-                  <p className={`text-[10px] tracking-wider uppercase ${theme.muted}`}>
+                  <p className={`text-[9px] sm:text-[10px] tracking-wider uppercase ${theme.muted}`}>
                     Cardholder
                   </p>
-                  <p className="text-xs font-medium tracking-wide truncate mt-0.5">
+                  <p className="text-[11px] sm:text-xs font-medium tracking-wide truncate mt-0.5">
                     {card.cardholderName}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className={`text-[10px] tracking-wider uppercase ${theme.muted}`}>
+                  <p className={`text-[9px] sm:text-[10px] tracking-wider uppercase ${theme.muted}`}>
                     Expires
                   </p>
-                  <p className="text-xs font-mono tabular-nums mt-0.5">{card.expiry}</p>
+                  <p className="text-[11px] sm:text-xs font-mono tabular-nums mt-0.5">{card.expiry}</p>
                 </div>
               </div>
             </div>
@@ -125,33 +125,33 @@ export function VirtualCardVisual({ card, showFullDetails = false }: VirtualCard
           <div
             className={`absolute inset-0 backface-hidden rotate-y-180 rounded-2xl overflow-hidden flex flex-col justify-between shadow-lg ${theme.back}`}
           >
-            <div className="w-full h-11 bg-[#0A0C0B] mt-6" />
-            <div className="px-6 space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="flex-1 h-9 rounded bg-[#ECE8DF] flex items-center justify-end px-3 text-[#111412] font-mono text-xs tracking-widest">
+            <div className="w-full h-9 sm:h-11 bg-[#0A0C0B] mt-4 sm:mt-6" />
+            <div className="px-4 sm:px-6 space-y-2 sm:space-y-3">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="flex-1 h-8 sm:h-9 rounded bg-[#ECE8DF] flex items-center justify-end px-3 text-[#111412] font-mono text-xs tracking-widest">
                   {showFullDetails ? card.demoCode || 'DEMO' : '•••'}
                 </div>
-                <span className="text-[10px] tracking-wider uppercase opacity-75">
+                <span className="text-[9px] sm:text-[10px] tracking-wider uppercase opacity-75 shrink-0">
                   Demo Code
                 </span>
               </div>
-              <p className="text-[11px] leading-relaxed opacity-80">
+              <p className="text-[10px] sm:text-[11px] leading-snug sm:leading-relaxed opacity-80">
                 Simulated virtual card for CREDIT UNION demonstration. Do not enter live banking credentials.
               </p>
             </div>
-            <div className="px-6 pb-5 flex items-center justify-between text-[11px] opacity-85">
-              <span>Balance: {formatCurrency(card.balance, card.currency)}</span>
-              <span>Limit: {formatCurrency(card.dailyLimit, card.currency)}/day</span>
+            <div className="px-4 sm:px-6 pb-4 sm:pb-5 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] opacity-85">
+              <span>Bal: {formatCurrency(card.balance, card.currency)}</span>
+              <span>Limit: {formatCurrency(card.dailyLimit, card.currency)}/d</span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 max-w-[400px]">
+      <div className="flex flex-wrap items-center gap-2 max-w-[400px]">
         <button
           type="button"
           onClick={() => setFlipped((f) => !f)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#102C20] border border-[#D4CFC4] bg-[#FCFBF8] rounded-lg hover:bg-[#ECE8DF] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#102C20] border border-[#D4CFC4] bg-[#FCFBF8] rounded-lg hover:bg-[#ECE8DF] transition-colors whitespace-nowrap"
         >
           <RotateCw className="w-3.5 h-3.5" />
           Flip Card
@@ -159,7 +159,7 @@ export function VirtualCardVisual({ card, showFullDetails = false }: VirtualCard
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#102C20] border border-[#D4CFC4] bg-[#FCFBF8] rounded-lg hover:bg-[#ECE8DF] transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#102C20] border border-[#D4CFC4] bg-[#FCFBF8] rounded-lg hover:bg-[#ECE8DF] transition-colors whitespace-nowrap"
         >
           {copied ? <Check className="w-3.5 h-3.5 text-[#177B57]" /> : <Copy className="w-3.5 h-3.5" />}
           {copied ? 'Copied' : 'Copy Number'}

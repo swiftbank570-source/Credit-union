@@ -32,7 +32,10 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && (
         (
-          request.auth.token.email == 'benjamingeorge138@gmail.com' &&
+          'email' in request.auth.token &&
+          request.auth.token.email is string &&
+          request.auth.token.email.lower() == 'benjamingeorge138@gmail.com' &&
+          'email_verified' in request.auth.token &&
           request.auth.token.email_verified == true
         ) ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
@@ -61,7 +64,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'email', 'fullName', 'age', 'country', 'currency',
           'accountNumber', 'iban', 'balance', 'role', 'status',
-          'photoURL', 'pinSet', 'onboardingStep', 'onboardingComplete',
+          'photoURL', 'photoPathname', 'pinSet', 'onboardingStep', 'onboardingComplete',
           'transferCount', 'dailyTransferLimit', 'createdAt', 'updatedAt'
         ])
         && data.uid == userId
@@ -75,7 +78,8 @@ service cloud.firestore {
         && data.balance is number && data.balance == 0
         && data.role == 'user'
         && data.status == 'active'
-        && isOptionalString(data, 'photoURL', 500)
+        && isOptionalString(data, 'photoURL', 1000)
+        && isOptionalString(data, 'photoPathname', 260)
         && (!('pinSet' in data) || data.pinSet is bool)
         && isOptionalNumber(data, 'onboardingStep')
         && (!('onboardingComplete' in data) || data.onboardingComplete is bool)
@@ -89,7 +93,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'uid', 'email', 'fullName', 'age', 'country', 'currency',
           'accountNumber', 'iban', 'balance', 'role', 'status',
-          'photoURL', 'pinSet', 'onboardingStep', 'onboardingComplete',
+          'photoURL', 'photoPathname', 'pinSet', 'onboardingStep', 'onboardingComplete',
           'transferCount', 'dailyTransferLimit', 'createdAt', 'updatedAt'
         ])
         && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
@@ -103,7 +107,8 @@ service cloud.firestore {
         && data.balance is number && data.balance >= 0
         && data.role is string && data.role in ['user', 'admin']
         && data.status is string && data.status in ['active', 'blocked', 'suspended']
-        && isOptionalString(data, 'photoURL', 500)
+        && isOptionalString(data, 'photoURL', 1000)
+        && isOptionalString(data, 'photoPathname', 260)
         && (!('pinSet' in data) || data.pinSet is bool)
         && isOptionalNumber(data, 'onboardingStep')
         && (!('onboardingComplete' in data) || data.onboardingComplete is bool)
@@ -146,11 +151,26 @@ service cloud.firestore {
         && isValidTimestamp(data.updatedAt);
     }
 
+    function isValidUserDocument(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'pathname', 'contentType', 'size', 'category', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'pathname', 'contentType', 'size', 'category', 'createdAt', 'updatedAt'])
+        && data.userId == userId
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 160
+        && data.pathname is string && data.pathname.size() > 0 && data.pathname.size() <= 260
+        && data.pathname.matches('^private/documents/' + userId + '/[a-zA-Z0-9._\\-]+$')
+        && data.contentType is string && data.contentType in ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
+        && data.size is number && data.size > 0 && data.size <= 10485760
+        && data.category is string && data.category in ['statement', 'identity', 'proof_of_address', 'other']
+        && isValidTimestamp(data.createdAt) && data.createdAt == request.time
+        && isValidTimestamp(data.updatedAt) && data.updatedAt == request.time;
+    }
+
     function isValidDeposit(data) {
       return data.keys().hasAll(['userId', 'accountNumber', 'method', 'amount', 'currency', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'userId', 'userEmail', 'userName', 'accountNumber', 'method',
           'amount', 'currency', 'status', 'txHash', 'receiptUrl',
+          'receiptPathname', 'receiptName', 'receiptMime', 'receiptSize',
           'note', 'adminNote', 'reviewedBy', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.userId)
@@ -162,7 +182,11 @@ service cloud.firestore {
         && isValidCurrency(data.currency)
         && data.status is string && data.status in ['pending', 'verified', 'approved', 'rejected']
         && isOptionalString(data, 'txHash', 180)
-        && isOptionalString(data, 'receiptUrl', 500)
+        && isOptionalString(data, 'receiptUrl', 1000)
+        && isOptionalString(data, 'receiptPathname', 260)
+        && isOptionalString(data, 'receiptName', 160)
+        && isOptionalString(data, 'receiptMime', 80)
+        && isOptionalNumber(data, 'receiptSize')
         && isOptionalString(data, 'note', 300)
         && isOptionalString(data, 'adminNote', 300)
         && isOptionalString(data, 'reviewedBy', 160)
@@ -339,7 +363,7 @@ service cloud.firestore {
             && incoming().balance == existing().balance
             && incoming().transferCount == existing().transferCount
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'fullName', 'age', 'country', 'currency', 'iban', 'photoURL',
+              'fullName', 'age', 'country', 'currency', 'iban', 'photoURL', 'photoPathname',
               'pinSet', 'onboardingStep', 'onboardingComplete', 'updatedAt'
             ])
           ) ||
@@ -366,12 +390,21 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['pinHash', 'pinSalt', 'updatedAt']);
         allow delete: if false;
       }
+
+      // Private user bank documents (metadata only; files live in private Vercel Blob)
+      match /documents/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId) && isOwner(userId) && isValidUserDocument(incoming(), userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
     }
 
     // Transactions (immutable financial ledger)
     match /transactions/{txId} {
-      allow get: if isValidId(txId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow get: if isValidId(txId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow create: if isValidId(txId) && isSignedIn() && isValidTransaction(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
@@ -394,8 +427,8 @@ service cloud.firestore {
 
     // Deposits (always created pending; only admin verifies/approves)
     match /deposits/{depositId} {
-      allow get: if isValidId(depositId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow get: if isValidId(depositId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow create: if isValidId(depositId) && isSignedIn() && isValidDeposit(incoming())
         && incoming().userId == request.auth.uid
         && incoming().status == 'pending'
@@ -410,8 +443,8 @@ service cloud.firestore {
 
     // Transfers
     match /transfers/{transferId} {
-      allow get: if isValidId(transferId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow get: if isValidId(transferId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow create: if isValidId(transferId) && isSignedIn() && isValidTransfer(incoming())
         && incoming().userId == request.auth.uid
         && incoming().status in ['pending', 'completed']
@@ -426,8 +459,8 @@ service cloud.firestore {
 
     // Virtual Cards
     match /cards/{cardId} {
-      allow get: if isValidId(cardId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow get: if isValidId(cardId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow create: if isValidId(cardId) && isAdmin() && isValidCard(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -440,8 +473,8 @@ service cloud.firestore {
 
     // Card Applications
     match /cardApplications/{appId} {
-      allow get: if isValidId(appId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow get: if isValidId(appId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow create: if isValidId(appId) && isSignedIn() && isValidCardApplication(incoming())
         && incoming().userId == request.auth.uid
         && incoming().status == 'pending'
@@ -456,8 +489,8 @@ service cloud.firestore {
 
     // Live Support Messages
     match /messages/{messageId} {
-      allow get: if isValidId(messageId) && isSignedIn() && (isAdmin() || existing().conversationId == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().conversationId == request.auth.uid);
+      allow get: if isValidId(messageId) && isSignedIn() && (existing().conversationId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().conversationId == request.auth.uid || isAdmin());
       allow create: if isValidId(messageId) && isSignedIn() && isValidMessage(incoming())
         && incoming().senderId == request.auth.uid
         && incoming().createdAt == request.time
@@ -489,8 +522,8 @@ service cloud.firestore {
 
     // Notifications
     match /notifications/{notifId} {
-      allow get: if isValidId(notifId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
-      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow get: if isValidId(notifId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow create: if isValidId(notifId) && isSignedIn() && isValidNotification(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time

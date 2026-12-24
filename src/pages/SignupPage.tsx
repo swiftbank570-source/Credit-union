@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { saveTransactionPin } from '../lib/api';
@@ -14,7 +14,7 @@ import { BrandLogo } from '../components/BrandLogo';
 import { PinKeypad } from '../components/PinKeypad';
 
 export function SignupPage() {
-  const { firebaseUser, profile, registerWithEmail, loginWithGoogle } = useAuth();
+  const { firebaseUser, profile, registerWithEmail, loginWithGoogle, ensureUserProfile } = useAuth();
   const navigate = useNavigate();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -112,19 +112,16 @@ export function SignupPage() {
 
     setLoading(true);
     try {
-      await setDoc(
-        doc(db, 'users', firebaseUser.uid),
-        {
-          fullName: fullName.trim().slice(0, 120),
-          age: parsedAge,
-          country,
-          currency,
-          ...(iban ? { iban } : {}),
-          onboardingStep: 3,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+      await ensureUserProfile(firebaseUser);
+      await updateDoc(doc(db, 'users', firebaseUser.uid), {
+        fullName: fullName.trim().slice(0, 120),
+        age: parsedAge,
+        country,
+        currency,
+        ...(iban ? { iban } : {}),
+        onboardingStep: 3,
+        updatedAt: serverTimestamp(),
+      });
       setStep(3);
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${firebaseUser.uid}`);
@@ -151,11 +148,11 @@ export function SignupPage() {
       setError('');
       saveTransactionPin(firebaseUser.uid, pin)
         .then(async () => {
-          await setDoc(
-            doc(db, 'users', firebaseUser.uid),
-            { onboardingComplete: true, onboardingStep: 3, updatedAt: serverTimestamp() },
-            { merge: true }
-          );
+          await updateDoc(doc(db, 'users', firebaseUser.uid), {
+            onboardingComplete: true,
+            onboardingStep: 3,
+            updatedAt: serverTimestamp(),
+          });
           navigate('/dashboard');
         })
         .catch((err) => {
